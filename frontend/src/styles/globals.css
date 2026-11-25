@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* NutriTrace Palette mapped to shadcn/ui HSL tokens */
+    /* cream #FAF7F0 -> 43 50% 96% */
+    --background: 43 50% 96%;
+    /* charcoal #20201D -> 60 5% 12% */
+    --foreground: 60 5% 12%;
+
+    /* white #FFFFFF -> 0 0% 100% */
+    --card: 0 0% 100%;
+    --card-foreground: 60 5% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 60 5% 12%;
+
+    /* coral #F16B45 -> 13 86% 61% */
+    --primary: 13 86% 61%;
+    --primary-foreground: 0 0% 100%;
+
+    /* green #258B65 -> 158 58% 35% */
+    --secondary: 158 58% 35%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 43 30% 92%;
+    --muted-foreground: 60 5% 38%;
+
+    /* yellow #E7C85A -> 47 75% 63% */
+    --accent: 47 75% 63%;
+    --accent-foreground: 60 5% 12%;
+
+    /* coral #F16B45 for destructive/not-suitable */
+    --destructive: 13 86% 61%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* charcoal at 12% opacity */
+    --border: 60 5% 12% / 0.12;
+    --input: 60 5% 12% / 0.15;
+    --ring: 13 86% 61%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-charcoal/15;
+  }
+
+  body {
+    @apply bg-cream text-charcoal font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading font-bold tracking-tight text-charcoal;
+  }
+}

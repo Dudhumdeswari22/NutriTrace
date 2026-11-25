@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Leaf, Menu, ScanSearch, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+const NAV_LINKS = [
+  { to: '/', label: 'Home' },
+  { to: '/#features', label: 'Features' },
+  { to: '/#how-it-works', label: 'How It Works' },
+]
+
+export function Navbar() {
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const location = useLocation()
+
+  function isLinkActive(to: string) {
+    if (to.startsWith('/#')) {
+      return location.pathname === '/' && location.hash === to.slice(1)
+    }
+    return location.pathname === to && !location.hash
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-charcoal/12 bg-cream/95">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link
+          to="/"
+          className="flex items-center gap-2 font-heading text-2xl font-bold uppercase tracking-tight text-charcoal"
+          onClick={() => setMobileOpen(false)}
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-coral text-white">
+            <Leaf className="h-5 w-5" />
+          </span>
+          <span>NutriTrace</span>
+        </Link>
+
+        {/* Desktop navigation */}
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Main">
+          {NAV_LINKS.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              className={() =>
+                cn(
+                  'font-sans text-sm font-medium transition-colors hover:text-coral',
+                  isLinkActive(link.to) ? 'text-coral' : 'text-charcoal/80',
+                )
+              }
+            >
+              {link.label}
+            </NavLink>
+          ))}
+          <NavLink
+            to="/analyze"
+            className={({ isActive }) =>
+              cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-sans text-sm font-medium transition-colors',
+                isActive
+                  ? 'border-green bg-green text-white'
+                  : 'border-green/40 bg-white text-green hover:bg-green hover:text-white',
+              )
+            }
+          >
+            <ScanSearch className="h-4 w-4" />
+            Analyze Food
+          </NavLink>
+        </nav>
+
+        <div className="hidden items-center gap-3 md:flex">
+          <Link to="/login">
+            <Button variant="primary" size="sm">
+              Sign In
+            </Button>
+          </Link>
+        </div>
+
+        {/* Mobile menu button */}
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-charcoal/15 bg-white text-charcoal md:hidden"
+          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileOpen}
+        >
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </div>
+
+      {/* Mobile navigation drawer */}
+      {mobileOpen && (
+        <div className="border-t border-charcoal/12 bg-white px-4 py-4 md:hidden">
+          <nav className="flex flex-col gap-2.5" aria-label="Mobile">
+            {NAV_LINKS.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                onClick={() => setMobileOpen(false)}
+                className={() =>
+                  cn(
+                    'rounded-xl px-3 py-2 font-sans text-sm font-medium transition-colors',
+                    isLinkActive(link.to)
+                      ? 'bg-cream text-coral'
+                      : 'text-charcoal hover:bg-cream',
+                  )
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+            <NavLink
+              to="/analyze"
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'inline-flex items-center gap-2 rounded-xl px-3 py-2 font-sans text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-green text-white'
+                    : 'border border-green/30 bg-cream text-green',
+                )
+              }
+            >
+              <ScanSearch className="h-4 w-4" />
+              Analyze Food
+            </NavLink>
+            <Link
+              to="/login"
+              onClick={() => setMobileOpen(false)}
+              className="pt-2"
+            >
+              <Button variant="primary" size="md" className="w-full">
+                Sign In
+              </Button>
+            </Link>
+          </nav>
+        </div>
+      )}
+    </header>
+  )
+}
