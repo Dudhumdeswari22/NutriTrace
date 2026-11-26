@@ -26,7 +26,7 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link
           to="/"
-          className="flex items-center gap-2 font-heading text-2xl font-bold uppercase tracking-tight text-charcoal"
+          className="flex items-center gap-2 rounded-lg font-heading text-2xl font-bold uppercase tracking-tight text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
           onClick={() => setMobileOpen(false)}
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-coral text-white">
@@ -43,7 +43,7 @@ export function Navbar() {
               to={link.to}
               className={() =>
                 cn(
-                  'font-sans text-sm font-medium transition-colors hover:text-coral',
+                  'rounded-md px-1.5 py-1 font-sans text-sm font-medium transition-colors hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream',
                   isLinkActive(link.to) ? 'text-coral' : 'text-charcoal/80',
                 )
               }
@@ -55,7 +55,7 @@ export function Navbar() {
             to="/analyze"
             className={({ isActive }) =>
               cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-sans text-sm font-medium transition-colors',
+                'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3.5 py-1.5 font-sans text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream',
                 isActive
                   ? 'border-green bg-green text-white'
                   : 'border-green/40 bg-white text-green hover:bg-green hover:text-white',
@@ -68,8 +68,11 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link to="/login">
-            <Button variant="primary" size="sm">
+          <Link
+            to="/login"
+            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+          >
+            <Button variant="primary" size="sm" tabIndex={-1}>
               Sign In
             </Button>
           </Link>
@@ -79,7 +82,7 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-charcoal/15 bg-white text-charcoal md:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-charcoal/15 bg-white text-charcoal transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream md:hidden"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={mobileOpen}
         >
@@ -90,7 +93,7 @@ export function Navbar() {
       {/* Mobile navigation drawer */}
       {mobileOpen && (
         <div className="border-t border-charcoal/12 bg-white px-4 py-4 md:hidden">
-          <nav className="flex flex-col gap-2.5" aria-label="Mobile">
+          <nav className="flex flex-col gap-2" aria-label="Mobile">
             {NAV_LINKS.map((link) => (
               <NavLink
                 key={link.to}
@@ -98,7 +101,7 @@ export function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className={() =>
                   cn(
-                    'rounded-xl px-3 py-2 font-sans text-sm font-medium transition-colors',
+                    'flex min-h-[44px] items-center rounded-lg px-3 py-2 font-sans text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral',
                     isLinkActive(link.to)
                       ? 'bg-cream text-coral'
                       : 'text-charcoal hover:bg-cream',
@@ -113,7 +116,7 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex items-center gap-2 rounded-xl px-3 py-2 font-sans text-sm font-medium transition-colors',
+                  'inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 font-sans text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral',
                   isActive
                     ? 'bg-green text-white'
                     : 'border border-green/30 bg-cream text-green',
@@ -126,9 +129,9 @@ export function Navbar() {
             <Link
               to="/login"
               onClick={() => setMobileOpen(false)}
-              className="pt-2"
+              className="pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
             >
-              <Button variant="primary" size="md" className="w-full">
+              <Button variant="primary" size="md" className="w-full" tabIndex={-1}>
                 Sign In
               </Button>
             </Link>

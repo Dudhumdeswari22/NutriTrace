@@ -24,7 +24,7 @@ export function SectionHeading({
       )}
     >
       {eyebrow && (
-        <p className="font-sans text-xs font-medium uppercase tracking-widest text-coral">
+        <p className="font-sans text-xs font-semibold text-coral">
           {eyebrow}
         </p>
       )}

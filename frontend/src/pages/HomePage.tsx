@@ -16,7 +16,7 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react'
-import heroFoodImg from '@/assets/hero-food.jpg'
+import heroFoodImg from '@/assets/hero-food.webp'
 import { SectionHeading } from '@/components/SectionHeading'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -164,12 +164,16 @@ export function HomePage() {
                 <img
                   src={heroFoodImg}
                   alt="Wholegrain oats, almonds, figs, and packaged pantry ingredients on a warm cream surface"
-                  className="h-72 w-full object-cover sm:h-80"
+                  width={1280}
+                  height={714}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="aspect-[16/9] w-full object-cover sm:h-80"
                   onError={() => setImgError(true)}
                 />
               ) : (
                 <div className="flex h-72 w-full flex-col items-center justify-center gap-2 bg-cream px-6 text-center sm:h-80">
-                  <PackageCheck className="h-10 w-10 text-coral" />
+                  <PackageCheck className="h-10 w-10 text-charcoal/70" />
                   <p className="font-sans text-sm font-medium text-charcoal/75">
                     Editorial food photography preview
                   </p>
@@ -180,7 +184,7 @@ export function HomePage() {
               <div className="space-y-4 border-t border-charcoal/12 bg-white p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-sans text-xs font-medium uppercase tracking-wider text-charcoal/55">
+                    <p className="font-sans text-xs font-medium text-charcoal/60">
                       Sample Product Analysis
                     </p>
                     <h2 className="font-heading text-xl font-bold uppercase text-charcoal">
@@ -256,10 +260,10 @@ export function HomePage() {
                 className="flex flex-col justify-between transition-shadow hover:shadow-md"
               >
                 <CardHeader className="space-y-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-charcoal/12 bg-cream text-coral">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-charcoal/12 bg-cream text-charcoal/75">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <CardTitle className="text-xl uppercase">
+                  <CardTitle className="font-sans text-lg font-semibold tracking-normal">
                     {feature.title}
                   </CardTitle>
                 </CardHeader>
@@ -295,14 +299,14 @@ export function HomePage() {
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="font-heading text-2xl font-bold text-coral">
+                      <span className="font-heading text-2xl font-bold text-charcoal/75">
                         {item.step}
                       </span>
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-charcoal/12 bg-white text-charcoal">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-charcoal/12 bg-white text-charcoal/75">
                         <Icon className="h-5 w-5" />
                       </span>
                     </div>
-                    <h3 className="font-heading text-xl font-bold uppercase text-charcoal">
+                    <h3 className="font-sans text-lg font-semibold tracking-normal text-charcoal">
                       {item.title}
                     </h3>
                     <p className="font-sans text-sm leading-relaxed text-charcoal/75">
@@ -343,12 +347,12 @@ export function HomePage() {
               <Card key={layer.number} className="bg-white">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-heading text-sm font-bold uppercase tracking-wider text-green">
+                    <span className="font-sans text-xs font-semibold text-charcoal/65">
                       Layer {layer.number}
                     </span>
-                    <CheckCircle2 className="h-4 w-4 text-green" />
+                    <CheckCircle2 className="h-4 w-4 text-charcoal/70" />
                   </div>
-                  <CardTitle className="text-lg uppercase">
+                  <CardTitle className="font-sans text-base font-semibold tracking-normal">
                     {layer.title}
                   </CardTitle>
                 </CardHeader>
@@ -368,8 +372,8 @@ export function HomePage() {
         <Card className="overflow-hidden bg-white">
           <div className="grid gap-8 p-8 sm:p-10 lg:grid-cols-12 lg:items-center">
             <div className="space-y-4 lg:col-span-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-charcoal/12 bg-cream px-3 py-1 font-sans text-xs font-medium text-charcoal">
-                <Recycle className="h-4 w-4 text-green" />
+              <div className="inline-flex items-center gap-2 rounded-md border border-charcoal/12 bg-cream px-3 py-1 font-sans text-xs font-medium text-charcoal">
+                <Recycle className="h-4 w-4 text-charcoal/75" />
                 <span>Environmental &amp; Packaging Context</span>
               </div>
               <h2 className="font-heading text-3xl font-bold uppercase tracking-tight text-charcoal">
@@ -384,7 +388,7 @@ export function HomePage() {
               </p>
             </div>
             <div className="flex flex-col gap-3 rounded-2xl border border-charcoal/12 bg-cream p-5 lg:col-span-4">
-              <p className="font-heading text-sm font-bold uppercase tracking-wider text-charcoal">
+              <p className="font-sans text-sm font-semibold text-charcoal">
                 Supported Fields
               </p>
               <ul className="space-y-2 font-sans text-sm text-charcoal/80">

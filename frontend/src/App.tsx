@@ -11,14 +11,20 @@ function ScrollToHash() {
   const { pathname, hash } = useLocation()
 
   useEffect(() => {
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+
     if (hash) {
       const target = document.getElementById(hash.slice(1))
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth' })
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        })
         return
       }
     }
-    window.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname, hash])
 
   return null
