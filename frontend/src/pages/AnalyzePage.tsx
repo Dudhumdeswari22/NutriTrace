@@ -1,14 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  AlertCircle,
   Camera,
+  CheckCircle2,
   FileText,
   Info,
+  Loader2,
+  RefreshCw,
   ScanBarcode,
   Search,
   Upload,
 } from 'lucide-react'
 import { SectionHeading } from '@/components/SectionHeading'
+import { AnalysisResultsPanel } from '@/components/analyze/AnalysisResultsPanel'
+import { OcrReviewPanel } from '@/components/analyze/OcrReviewPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,18 +25,27 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { SearchBar } from '@/components/ui/search-bar'
-import { Tabs, type TabItem } from '@/components/ui/tabs'
+import {
+  confirmLabelAndAnalyze,
+  fetchAnalysisById,
+  lookupProductByBarcode,
+  runFullProductAnalysis,
+  saveLabelCorrections,
+  searchProducts,
+  uploadLabelImage,
+} from '@/services'
+import type {
+  FullProductAnalysisResponse,
+  LabelCorrectionRequest,
+  LabelUploadResponse,
+  ProductDetail,
+  ProductSummary,
+} from '@/types'
 
 type InputMode = 'barcode' | 'search' | 'ocr' | 'manual'
 
-interface SubmittedPreview {
-  mode: InputMode
-  label: string
-  productName: string
-  brand: string
-  servingSize: string
-  ingredientsText: string
-}
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png']
 
 const INPUT_METHODS: {
   id: InputMode
@@ -60,37 +74,123 @@ const INPUT_METHODS: {
   {
     id: 'manual',
     title: 'Manual Entry',
-    description: 'Enter product name, ingredients, and serving size directly.',
+    description: 'Enter product details directly when no label photo is handy.',
     icon: FileText,
   },
 ]
 
+const ANALYSIS_STAGES = [
+  'Retrieving product information',
+  'Normalising ingredients',
+  'Evaluating nutrition',
+  'Checking allergens',
+  'Assessing NOVA classification',
+  'Evaluating dietary suitability',
+  'Assessing environmental information',
+  'Preparing evidence-grounded results',
+]
+
 export function AnalyzePage() {
-  const [activeMode, setActiveMode] = useState<InputMode>('barcode')
+  const [searchParams] = useSearchParams()
+  const initialAnalysisId = searchParams.get('analysisId')
+
+  const [activeMode, setActiveMode] = useState<InputMode>(
+    initialAnalysisId ? 'search' : 'ocr',
+  )
 
   // Barcode state
   const [barcode, setBarcode] = useState('')
   const [barcodeError, setBarcodeError] = useState('')
+  const [barcodeLoading, setBarcodeLoading] = useState(false)
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('')
   const [searchError, setSearchError] = useState('')
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [searchResults, setSearchResults] = useState<ProductSummary[]>([])
+  const [searchWarnings, setSearchWarnings] = useState<string[]>([])
+  const [searchSourceStatus, setSearchSourceStatus] = useState<string>('live')
+  const [selectedProduct, setSelectedProduct] = useState<ProductSummary | null>(
+    null,
+  )
+  const [analysisError, setAnalysisError] = useState('')
 
-  // OCR upload state
+  // OCR upload & verification state
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
   const [ocrError, setOcrError] = useState('')
+  const [ocrUploading, setOcrUploading] = useState(false)
+  const [labelUpload, setLabelUpload] = useState<LabelUploadResponse | null>(null)
+  const [ocrSaving, setOcrSaving] = useState(false)
+  const [ocrConfirming, setOcrConfirming] = useState(false)
+  const [ocrActionError, setOcrActionError] = useState('')
 
   // Manual entry state
   const [manualName, setManualName] = useState('')
   const [manualBrand, setManualBrand] = useState('')
   const [manualServing, setManualServing] = useState('')
   const [manualIngredients, setManualIngredients] = useState('')
-  const [manualError, setManualError] = useState('')
+  const [manualMessage, setManualMessage] = useState('')
 
-  // Prototype submission state
-  const [submitted, setSubmitted] = useState<SubmittedPreview | null>(null)
+  // Active analysis state
+  const [activeProduct, setActiveProduct] = useState<ProductDetail | null>(null)
+  const [analysisResult, setAnalysisResult] =
+    useState<FullProductAnalysisResponse | null>(null)
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null)
 
-  function handleBarcodeSubmit(e: React.FormEvent) {
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  useEffect(() => {
+    if (!initialAnalysisId) return
+    let active = true
+    setAnalyzingId(initialAnalysisId)
+    setAnalysisError('')
+    void fetchAnalysisById(initialAnalysisId)
+      .then((res) => {
+        if (active) {
+          setAnalysisResult(res)
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAnalysisError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load the requested historical analysis.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setAnalyzingId(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [initialAnalysisId])
+
+  function validateAndSelectFile(file: File | null) {
+    if (!file) return
+    if (!ACCEPTED_TYPES.includes(file.type.toLowerCase())) {
+      setOcrError('Unsupported file format. Please upload a JPG, JPEG, or PNG image.')
+      return
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setOcrError('Image exceeds the 10 MB maximum file size.')
+      return
+    }
+    setOcrError('')
+    setSelectedFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
+    setLabelUpload(null)
+    setOcrActionError('')
+  }
+
+  async function handleBarcodeSubmit(e: React.FormEvent) {
     e.preventDefault()
     const cleaned = barcode.trim()
     if (!/^\d{8,14}$/.test(cleaned)) {
@@ -98,246 +198,156 @@ export function AnalyzePage() {
       return
     }
     setBarcodeError('')
-    setSubmitted({
-      mode: 'barcode',
-      label: `Barcode: ${cleaned}`,
-      productName: `Barcode ${cleaned} (Prototype Input)`,
-      brand: 'Not available (backend lookup not yet connected)',
-      servingSize: 'Not available',
-      ingredientsText: 'Not available until Open Food Facts API is connected.',
-    })
+    setBarcodeLoading(true)
+    setAnalysisResult(null)
+    try {
+      const product = await lookupProductByBarcode(cleaned)
+      setActiveProduct(product)
+      const fullAnalysis = await runFullProductAnalysis(product.id)
+      setAnalysisResult(fullAnalysis)
+    } catch (err) {
+      setBarcodeError(
+        err instanceof Error ? err.message : 'Failed to look up barcode.',
+      )
+    } finally {
+      setBarcodeLoading(false)
+    }
   }
 
-  function handleSearchSubmit(query: string) {
+  async function handleSearchSubmit(query: string) {
+    if (searchLoading) return
     const cleaned = query.trim()
     if (cleaned.length < 2) {
       setSearchError('Enter at least 2 characters to search by product name or brand.')
       return
     }
     setSearchError('')
-    setSubmitted({
-      mode: 'search',
-      label: `Search query: "${cleaned}"`,
-      productName: cleaned,
-      brand: 'Not available (backend search not yet connected)',
-      servingSize: 'Not available',
-      ingredientsText: 'Not available until product database search is connected.',
-    })
+    setAnalysisError('')
+    setSearchWarnings([])
+    setSearchLoading(true)
+    try {
+      const res = await searchProducts(cleaned)
+      setSearchResults(res.items)
+      setSearchWarnings(res.warnings)
+      setSearchSourceStatus(res.source_status)
+      if (res.items.length === 0 && res.warnings.length === 0) {
+        setSearchError('No matching products found. Try another product name.')
+      }
+    } catch (err) {
+      setSearchError(
+        err instanceof Error
+          ? err.message
+          : 'Product search is temporarily unavailable. Please try again.',
+      )
+    } finally {
+      setSearchLoading(false)
+    }
   }
 
-  function handleOcrSubmit(e: React.FormEvent) {
+  async function handleSelectSearchProduct(item: ProductSummary) {
+    if (analyzingId) return
+    setSelectedProduct(item)
+    setAnalyzingId(item.id)
+    setSearchError('')
+    setAnalysisError('')
+    setAnalysisResult(null)
+    try {
+      const fullAnalysis = await runFullProductAnalysis(item.id)
+      setActiveProduct(null)
+      setAnalysisResult(fullAnalysis)
+    } catch (err) {
+      setAnalysisError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to analyse the selected product. Please try again.',
+      )
+    } finally {
+      setAnalyzingId(null)
+    }
+  }
+
+  async function handleOcrUpload(e: React.FormEvent) {
     e.preventDefault()
     if (!selectedFile) {
-      setOcrError('Please select a food label image (.jpg, .png, or .webp) first.')
+      setOcrError('Please select a food label image (.jpg, .jpeg, or .png) first.')
       return
     }
     setOcrError('')
-    setSubmitted({
-      mode: 'ocr',
-      label: `Uploaded label: ${selectedFile.name}`,
-      productName: selectedFile.name.replace(/\.[^.]+$/, ''),
-      brand: 'Not available (OCR extraction not yet connected)',
-      servingSize: 'Not available',
-      ingredientsText:
-        'OCR text extraction (Tesseract / PaddleOCR) will appear here for user review in the backend phase.',
-    })
+    setOcrActionError('')
+    setOcrUploading(true)
+    setAnalysisResult(null)
+    try {
+      const uploaded = await uploadLabelImage(selectedFile)
+      setLabelUpload(uploaded)
+    } catch (err) {
+      setOcrError(err instanceof Error ? err.message : 'Label upload failed.')
+    } finally {
+      setOcrUploading(false)
+    }
+  }
+
+  async function handleSaveCorrections(payload: LabelCorrectionRequest) {
+    if (!labelUpload) return
+    setOcrSaving(true)
+    setOcrActionError('')
+    try {
+      const updated = await saveLabelCorrections(labelUpload.label_id, payload)
+      setLabelUpload(updated)
+    } catch (err) {
+      setOcrActionError(
+        err instanceof Error ? err.message : 'Failed to save corrections.',
+      )
+      throw err
+    } finally {
+      setOcrSaving(false)
+    }
+  }
+
+  async function handleConfirmLabel() {
+    if (!labelUpload) return
+    setOcrConfirming(true)
+    setOcrActionError('')
+    try {
+      const confirmed = await confirmLabelAndAnalyze(labelUpload.label_id)
+      setLabelUpload((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: confirmed.status,
+              product_id: confirmed.product_id,
+              confirmed_at: confirmed.confirmed_at,
+            }
+          : null,
+      )
+      setActiveProduct(null)
+      setAnalysisResult(confirmed.analysis)
+    } catch (err) {
+      setOcrActionError(
+        err instanceof Error ? err.message : 'Failed to confirm label.',
+      )
+    } finally {
+      setOcrConfirming(false)
+    }
   }
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (manualName.trim().length < 2) {
-      setManualError('Product name is required (at least 2 characters).')
+    if (manualName.trim().length < 2 || manualIngredients.trim().length < 3) {
+      setManualMessage('Enter both a product name and at least one ingredient.')
       return
     }
-    if (manualIngredients.trim().length < 3) {
-      setManualError('Please enter at least one ingredient to inspect.')
-      return
-    }
-    setManualError('')
-    setSubmitted({
-      mode: 'manual',
-      label: 'Manual entry',
-      productName: manualName.trim(),
-      brand: manualBrand.trim() || 'Not available',
-      servingSize: manualServing.trim() || 'Not available',
-      ingredientsText: manualIngredients.trim(),
-    })
+    setManualMessage(
+      'Manual-only entry is currently local; use Upload Food Label, Barcode, or Product Search to run the backend deterministic analysis engines.',
+    )
   }
-
-  const analysisTabs: TabItem[] = submitted
-    ? [
-        {
-          id: 'overview',
-          label: 'Overview',
-          content: (
-            <div className="space-y-3 font-sans text-sm text-charcoal/85">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-charcoal/12 bg-cream p-4">
-                  <p className="text-xs uppercase tracking-wider text-charcoal/60">
-                    Product Name
-                  </p>
-                  <p className="mt-1 font-medium text-charcoal">
-                    {submitted.productName}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-charcoal/12 bg-cream p-4">
-                  <p className="text-xs uppercase tracking-wider text-charcoal/60">
-                    Brand
-                  </p>
-                  <p className="mt-1 font-medium text-charcoal">
-                    {submitted.brand}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-charcoal/12 bg-cream p-4">
-                  <p className="text-xs uppercase tracking-wider text-charcoal/60">
-                    Serving Size
-                  </p>
-                  <p className="mt-1 font-medium text-charcoal">
-                    {submitted.servingSize}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-charcoal/12 bg-cream p-4">
-                  <p className="text-xs uppercase tracking-wider text-charcoal/60">
-                    Data Source &amp; Completeness
-                  </p>
-                  <p className="mt-1 font-medium text-charcoal">
-                    Frontend Prototype ({submitted.label})
-                  </p>
-                </div>
-              </div>
-            </div>
-          ),
-        },
-        {
-          id: 'nutrition',
-          label: 'Nutrition',
-          content: (
-            <div className="space-y-3 font-sans text-sm text-charcoal/80">
-              <p>
-                Per-100g/100ml and per-serving values (calories, protein,
-                carbohydrates, total sugars, added sugars, total fat, saturated
-                fat, dietary fiber, sodium) will be displayed here.
-              </p>
-              <div className="rounded-xl border border-charcoal/12 bg-cream p-4 text-charcoal/75">
-                <strong>Status:</strong> Not available — missing nutrition
-                values are never substituted with 0.
-              </div>
-            </div>
-          ),
-        },
-        {
-          id: 'ingredients',
-          label: 'Ingredients',
-          content: (
-            <div className="space-y-3 font-sans text-sm text-charcoal/80">
-              <div className="rounded-xl border border-charcoal/12 bg-cream p-4">
-                <p className="text-xs uppercase tracking-wider text-charcoal/60">
-                  Original Input Text
-                </p>
-                <p className="mt-1 text-charcoal">{submitted.ingredientsText}</p>
-              </div>
-              <p>
-                Normalized names, scientific aliases, INS/E-numbers, functional
-                categories, and verified regulatory status will appear here once
-                the Ingredient Intelligence engine is connected.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'allergens',
-          label: 'Allergens',
-          content: (
-            <div className="space-y-2 font-sans text-sm text-charcoal/80">
-              <p>
-                <strong>Confirmed label declarations:</strong> Not available.
-              </p>
-              <p className="text-charcoal/70">
-                NutriTrace distinguishes confirmed label declarations from
-                inferred findings and never claims a product is allergen-free
-                when information is incomplete.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'nova',
-          label: 'NOVA Classification',
-          content: (
-            <div className="space-y-2 font-sans text-sm text-charcoal/80">
-              <Badge variant="neutral">Unable to classify reliably</Badge>
-              <p className="pt-1 text-charcoal/75">
-                NOVA classifies the complete food product (Groups 1–4), never
-                individual additives. Because full formulation and processing
-                data are not yet available in this prototype step, NutriTrace
-                reports &ldquo;Unable to classify reliably&rdquo; rather than
-                guessing.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'suitability',
-          label: 'Dietary Suitability',
-          content: (
-            <div className="space-y-3 font-sans text-sm text-charcoal/80">
-              <p>
-                <strong>Dietary preference matching:</strong> Insufficient
-                information.
-              </p>
-              <p>
-                <strong>Health-related nutritional observations:</strong>{' '}
-                Insufficient information (kept separate from preference matching).
-              </p>
-              <p className="rounded-xl border border-charcoal/12 bg-cream p-3 text-xs text-charcoal/70">
-                Informational only — not a substitute for professional medical
-                advice.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'evidence',
-          label: 'Evidence',
-          content: (
-            <div className="space-y-2 font-sans text-sm text-charcoal/80">
-              <Badge variant="neutral">Insufficient evidence (Prototype)</Badge>
-              <p className="pt-1 text-charcoal/75">
-                Product observations, rule-based results, retrieved scientific
-                sources (FSSAI, ICMR-NIN, WHO, FAO, EFSA, JECFA), and AI
-                explanations will be displayed in separate layers once backend
-                RAG retrieval is connected.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'environment',
-          label: 'Environment',
-          content: (
-            <div className="space-y-2 font-sans text-sm text-charcoal/80">
-              <p>
-                <strong>Packaging type / material / recyclability:</strong> Not
-                available.
-              </p>
-              <p className="text-charcoal/70">
-                NutriTrace displays only verified packaging data when supported
-                by a traceable source and never invents carbon footprint values
-                or sustainability scores.
-              </p>
-            </div>
-          ),
-        },
-      ]
-    : []
 
   return (
     <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-6">
       <div className="space-y-3">
-        <Badge variant="neutral">Frontend Prototype · Backend Pending</Badge>
+        <Badge variant="suitable">Backend Connected · Deterministic + OCR</Badge>
         <SectionHeading
           title="Analyze Your Food"
-          subtitle="Discover ingredients, nutrition, allergens and dietary suitability with evidence-grounded food analysis."
+          subtitle="Upload a packaged-food label, scan a barcode, or search products to run evidence-grounded deterministic analysis."
         />
       </div>
 
@@ -386,13 +396,17 @@ export function AnalyzePage() {
             <CardTitle className="uppercase">
               {INPUT_METHODS.find((m) => m.id === activeMode)?.title}
             </CardTitle>
-            <Badge variant="neutral">Demo / Prototype Input</Badge>
+            <Badge variant="neutral">
+              {activeMode === 'manual' ? 'Local Input' : 'Live FastAPI'}
+            </Badge>
           </div>
           <CardDescription>
-            Live barcode lookup, OCR extraction, and FastAPI analysis will be
-            connected in the backend integration phase.
+            {activeMode === 'ocr'
+              ? 'Upload a JPG, JPEG, or PNG label image (max 10 MB). You will review and confirm extracted text before analysis.'
+              : 'Results are computed by deterministic nutrition, ingredient, allergen, NOVA, and suitability engines.'}
           </CardDescription>
         </CardHeader>
+
         <CardContent>
           {activeMode === 'barcode' && (
             <form onSubmit={handleBarcodeSubmit} className="space-y-4">
@@ -407,24 +421,32 @@ export function AnalyzePage() {
                     helperText="Enter 8 to 14 numeric digits printed below the barcode."
                   />
                 </div>
-                <Button type="submit" variant="primary" className="w-full">
-                  <ScanBarcode className="h-4 w-4" />
-                  Preview Barcode Input
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full"
+                  disabled={barcodeLoading}
+                >
+                  {barcodeLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ScanBarcode className="h-4 w-4" />
+                  )}
+                  {barcodeLoading ? 'Looking Up...' : 'Lookup & Analyze'}
                 </Button>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-charcoal/12 bg-cream px-4 py-3 font-sans text-xs text-charcoal/75">
                 <Camera className="h-4 w-4 shrink-0 text-charcoal/60" />
                 <span>
-                  Camera barcode scanning is not active yet in this frontend
-                  prototype; manual numeric entry is ready for Open Food Facts
-                  integration.
+                  Looks up the product in NutriTrace cache and Open Food Facts,
+                  then runs Phase 1 deterministic analysis.
                 </span>
               </div>
             </form>
           )}
 
           {activeMode === 'search' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <SearchBar
                 value={searchQuery}
                 onChange={(val) => {
@@ -432,52 +454,234 @@ export function AnalyzePage() {
                   if (searchError) setSearchError('')
                 }}
                 onSubmit={handleSearchSubmit}
-                placeholder="Search by product name or brand (e.g. oats, biscuits, cereal)..."
-                buttonLabel="Preview Search"
+                disabled={searchLoading}
+                placeholder="Search by product name or brand (e.g. Dairy Milk, oats, biscuits)..."
+                buttonLabel={searchLoading ? 'Searching...' : 'Search Products'}
               />
+              {searchLoading && (
+                <div className="flex items-center gap-2 rounded-xl border border-charcoal/12 bg-cream px-4 py-3 font-sans text-xs text-charcoal/80">
+                  <Loader2 className="h-4 w-4 animate-spin text-coral" />
+                  <span>Searching product database for &ldquo;{searchQuery}&rdquo;...</span>
+                </div>
+              )}
+              {searchWarnings.map((w) => (
+                <div
+                  key={w}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-yellow/60 bg-yellow/15 px-3.5 py-2.5 font-sans text-xs text-charcoal"
+                >
+                  <span>{w}</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={searchLoading}
+                    onClick={() => handleSearchSubmit(searchQuery)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry
+                  </Button>
+                </div>
+              ))}
               {searchError && (
-                <p className="font-sans text-xs font-medium text-coral">
-                  {searchError}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-coral/40 bg-coral/10 px-3.5 py-2.5 font-sans text-xs font-medium text-coral">
+                  <span>{searchError}</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={searchLoading}
+                    onClick={() => handleSearchSubmit(searchQuery)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry
+                  </Button>
+                </div>
+              )}
+              {searchResults.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-sans text-xs text-charcoal/70">
+                      Showing {searchResults.length} product(s) ·{' '}
+                      {searchSourceStatus === 'live'
+                        ? 'Live Open Food Facts & local results'
+                        : 'Previously retrieved (cached) results'}
+                    </p>
+                    {selectedProduct && (
+                      <p className="font-sans text-xs font-medium text-charcoal">
+                        Selected product: {selectedProduct.name}
+                        {selectedProduct.brand ? ` — ${selectedProduct.brand}` : ''}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {searchResults.map((item) => {
+                      const isSelected = selectedProduct?.id === item.id
+                      const isAnalyzingThis = analyzingId === item.id
+                      return (
+                        <div
+                          key={item.id}
+                          className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-all ${
+                            isSelected
+                              ? 'border-coral bg-white ring-2 ring-coral/35'
+                              : 'border-charcoal/12 bg-cream'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-start gap-3">
+                            {item.image_url && (
+                              <img
+                                src={item.image_url}
+                                alt={item.name}
+                                className="h-14 w-14 shrink-0 rounded-lg border border-charcoal/10 bg-white object-contain"
+                              />
+                            )}
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge
+                                  variant={
+                                    item.result_origin === 'live'
+                                      ? 'suitable'
+                                      : 'neutral'
+                                  }
+                                >
+                                  {item.result_origin === 'live'
+                                    ? 'Live result'
+                                    : 'Cached'}
+                                </Badge>
+                                {isSelected && (
+                                  <Badge variant="caution">Selected</Badge>
+                                )}
+                              </div>
+                              <p className="truncate font-sans text-sm font-medium text-charcoal">
+                                {item.name}
+                              </p>
+                              <p className="truncate font-sans text-xs text-charcoal/70">
+                                {item.brand || 'Brand not listed'}
+                                {item.serving_size_text
+                                  ? ` · ${item.serving_size_text}`
+                                  : ''}
+                                {item.barcode ? ` · EAN ${item.barcode}` : ''}
+                              </p>
+                              <p className="font-sans text-[11px] text-charcoal/60">
+                                {item.has_ingredients
+                                  ? 'Ingredients available'
+                                  : 'Ingredients missing'}{' '}
+                                ·{' '}
+                                {item.has_nutrition
+                                  ? 'Nutrition available'
+                                  : 'Nutrition missing'}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant={isSelected ? 'primary' : 'secondary'}
+                            size="sm"
+                            disabled={Boolean(analyzingId)}
+                            onClick={() => handleSelectSearchProduct(item)}
+                          >
+                            {isAnalyzingThis ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Analysing...
+                              </>
+                            ) : isSelected ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Analyse
+                              </>
+                            ) : (
+                              'Analyse'
+                            )}
+                          </Button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           )}
 
           {activeMode === 'ocr' && (
-            <form onSubmit={handleOcrSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <label
-                  htmlFor="label-upload"
-                  className="block font-sans text-sm font-medium text-charcoal"
-                >
-                  Food Label Image (.jpg, .png, .webp)
-                </label>
+            <form onSubmit={handleOcrUpload} className="space-y-4">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setIsDragging(true)
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setIsDragging(false)
+                  validateAndSelectFile(e.dataTransfer.files?.[0] ?? null)
+                }}
+                className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                  isDragging
+                    ? 'border-coral bg-coral/5'
+                    : 'border-charcoal/20 bg-cream'
+                }`}
+              >
+                <Upload className="h-7 w-7 text-coral" />
+                <div className="space-y-1">
+                  <p className="font-sans text-sm font-medium text-charcoal">
+                    Drag &amp; drop a food label image here, or browse files
+                  </p>
+                  <p className="font-sans text-xs text-charcoal/65">
+                    Supported formats: JPG, JPEG, PNG · Max size: 10 MB
+                  </p>
+                </div>
                 <input
                   id="label-upload"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => {
-                    setSelectedFile(e.target.files?.[0] ?? null)
-                    setOcrError('')
-                  }}
-                  className="block w-full rounded-xl border border-charcoal/20 bg-cream px-3.5 py-2.5 font-sans text-sm text-charcoal file:mr-4 file:rounded-full file:border-0 file:bg-coral file:px-4 file:py-1.5 file:font-sans file:text-xs file:font-medium file:text-white"
+                  accept="image/jpeg,image/png"
+                  onChange={(e) =>
+                    validateAndSelectFile(e.target.files?.[0] ?? null)
+                  }
+                  className="block max-w-xs cursor-pointer rounded-xl border border-charcoal/20 bg-white px-3 py-1.5 font-sans text-xs text-charcoal file:mr-3 file:rounded-full file:border-0 file:bg-coral file:px-3 file:py-1 file:font-sans file:text-xs file:font-medium file:text-white"
                 />
-                {ocrError && (
-                  <p className="font-sans text-xs font-medium text-coral">
-                    {ocrError}
-                  </p>
-                )}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-sans text-xs text-charcoal/65">
-                  When OCR is connected, extracted text will open in a review
-                  step so you can fix uncertain characters before analysis.
+
+              {selectedFile && previewUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-charcoal/12 bg-cream p-3.5">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={previewUrl}
+                      alt="Selected label preview"
+                      className="h-16 w-16 rounded-lg border border-charcoal/12 bg-white object-cover"
+                    />
+                    <div className="font-sans text-xs">
+                      <p className="font-medium text-charcoal">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-charcoal/65">
+                        {(selectedFile.size / 1024).toFixed(1)} KB ·{' '}
+                        {selectedFile.type}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={ocrUploading}
+                  >
+                    {ocrUploading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    {ocrUploading
+                      ? 'Running OCR Extraction...'
+                      : 'Upload & Extract Label'}
+                  </Button>
+                </div>
+              )}
+
+              {ocrError && (
+                <p className="font-sans text-xs font-medium text-coral">
+                  {ocrError}
                 </p>
-                <Button type="submit" variant="primary" size="sm">
-                  <Upload className="h-4 w-4" />
-                  Preview Label Upload
-                </Button>
-              </div>
+              )}
             </form>
           )}
 
@@ -515,66 +719,104 @@ export function AnalyzePage() {
                   rows={3}
                   value={manualIngredients}
                   onChange={(e) => setManualIngredients(e.target.value)}
-                  placeholder="Paste ingredients from the package, e.g. Wholegrain rolled oats (100%)"
+                  placeholder="Paste ingredients from the package..."
                   className="w-full rounded-xl border border-charcoal/20 bg-white px-3.5 py-2.5 font-sans text-sm text-charcoal placeholder:text-charcoal/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral"
                 />
               </div>
-              {manualError && (
-                <p className="font-sans text-xs font-medium text-coral">
-                  {manualError}
+              {manualMessage && (
+                <p className="font-sans text-xs text-charcoal/80">
+                  {manualMessage}
                 </p>
               )}
               <Button type="submit" variant="primary">
-                Preview Analysis Structure
+                Validate Input
               </Button>
             </form>
           )}
         </CardContent>
       </Card>
 
-      {/* 8-Section Analysis Results Structure */}
-      {submitted ? (
+      {/* OCR Review & Manual Correction Panel */}
+      {labelUpload && labelUpload.status !== 'confirmed' && (
+        <OcrReviewPanel
+          labelData={labelUpload}
+          previewUrl={previewUrl}
+          saving={ocrSaving}
+          confirming={ocrConfirming}
+          errorMessage={ocrActionError}
+          onSaveCorrections={handleSaveCorrections}
+          onConfirm={handleConfirmLabel}
+        />
+      )}
+
+      {/* Analysis Loading / Error Transition */}
+      {analyzingId && (
         <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardContent className="space-y-4 py-6">
+            <div className="flex items-center gap-3">
+              <Loader2 className="h-5 w-5 animate-spin text-coral" />
               <div>
-                <CardTitle className="text-2xl uppercase">
-                  Analysis Structure Preview
-                </CardTitle>
-                <CardDescription>
-                  Eight-tab result structure prepared for FastAPI integration.
-                  No results are invented while backend engines are offline.
-                </CardDescription>
+                <p className="font-heading text-lg font-bold uppercase text-charcoal">
+                  Analysing {selectedProduct?.name ?? 'Selected Product'}...
+                </p>
+                <p className="font-sans text-xs text-charcoal/70">
+                  Running deterministic evaluation engines on product data.
+                </p>
               </div>
-              <Badge variant="neutral">Prototype · No Fabricated Results</Badge>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-xl border border-charcoal/12 bg-cream p-3.5 font-sans text-xs text-charcoal/80">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-yellow" />
-              <span>
-                You submitted <strong>{submitted.label}</strong>. Missing
-                nutritional values, classifications, and regulatory evidence are
-                explicitly shown as &ldquo;Not available&rdquo;, &ldquo;Unable
-                to classify reliably&rdquo;, or &ldquo;Insufficient
-                evidence&rdquo;.
-              </span>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {ANALYSIS_STAGES.map((stage) => (
+                <div
+                  key={stage}
+                  className="rounded-lg border border-charcoal/10 bg-cream px-3 py-2 font-sans text-xs text-charcoal/75"
+                >
+                  {stage}
+                </div>
+              ))}
             </div>
-            <Tabs items={analysisTabs} defaultTabId="overview" />
           </CardContent>
         </Card>
+      )}
+
+      {analysisError && !analyzingId && (
+        <Card className="border-coral/40">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5 font-sans text-sm text-coral">
+            <span>{analysisError}</span>
+            {selectedProduct && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => handleSelectSearchProduct(selectedProduct)}
+              >
+                <RefreshCw className="h-4 w-4" />
+                Retry Analysis
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Real Deterministic Analysis Results */}
+      {analysisResult ? (
+        <AnalysisResultsPanel
+          analysis={analysisResult}
+          product={activeProduct}
+        />
       ) : (
-        <Card className="border-dashed">
-          <CardContent className="flex items-start gap-3 py-6 font-sans text-sm text-charcoal/75">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-coral" />
-            <span>
-              Submit any of the four input methods above to preview the
-              eight-section NutriTrace analysis structure (Overview, Nutrition,
-              Ingredients, Allergens, NOVA Classification, Dietary Suitability,
-              Evidence, Environment).
-            </span>
-          </CardContent>
-        </Card>
+        !labelUpload &&
+        !analyzingId && (
+          <Card className="border-dashed">
+            <CardContent className="flex items-start gap-3 py-6 font-sans text-sm text-charcoal/75">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-coral" />
+              <span>
+                Upload a food label image, enter a barcode, or search for a
+                product above to run NutriTrace&apos;s deterministic analysis
+                engines across all eight sections.
+              </span>
+            </CardContent>
+          </Card>
+        )
       )}
     </div>
   )

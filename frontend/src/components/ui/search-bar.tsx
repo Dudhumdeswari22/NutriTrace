@@ -9,6 +9,7 @@ interface SearchBarProps {
   onSubmit?: (value: string) => void
   placeholder?: string
   buttonLabel?: string
+  disabled?: boolean
   className?: string
 }
 
@@ -18,6 +19,7 @@ export function SearchBar({
   onSubmit,
   placeholder = 'Search packaged food, brand, or ingredient...',
   buttonLabel = 'Search',
+  disabled = false,
   className,
 }: SearchBarProps) {
   function handleFormSubmit(e: React.FormEvent) {
@@ -40,7 +42,8 @@ export function SearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full bg-transparent font-sans text-sm text-charcoal placeholder:text-charcoal/45 focus:outline-none"
+        disabled={disabled}
+        className="w-full bg-transparent font-sans text-sm text-charcoal placeholder:text-charcoal/45 focus:outline-none disabled:opacity-60"
       />
       {value && (
         <button
@@ -53,7 +56,7 @@ export function SearchBar({
         </button>
       )}
       {onSubmit && (
-        <Button type="submit" variant="primary" size="sm">
+        <Button type="submit" variant="primary" size="sm" disabled={disabled}>
           {buttonLabel}
         </Button>
       )}

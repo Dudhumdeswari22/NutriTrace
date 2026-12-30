@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Leaf, Menu, ScanSearch, X } from 'lucide-react'
+import { Leaf, LogOut, Menu, ScanSearch, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
 const NAV_LINKS = [
@@ -13,6 +14,7 @@ const NAV_LINKS = [
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { user, logout } = useAuth()
 
   function isLinkActive(to: string) {
     if (to.startsWith('/#')) {
@@ -68,14 +70,29 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link
-            to="/login"
-            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
-          >
-            <Button variant="primary" size="sm" tabIndex={-1}>
-              Sign In
-            </Button>
-          </Link>
+          {user ? (
+            <>
+              <Link to="/dashboard">
+                <Button variant="secondary" size="sm">
+                  <User className="h-4 w-4" />
+                  Dashboard
+                </Button>
+              </Link>
+              <Button variant="primary" size="sm" onClick={logout}>
+                <LogOut className="h-4 w-4" />
+                Logout
+              </Button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+            >
+              <Button variant="primary" size="sm" tabIndex={-1}>
+                Sign In
+              </Button>
+            </Link>
+          )}
         </div>
 
         {/* Mobile menu button */}

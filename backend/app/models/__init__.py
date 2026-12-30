@@ -14,6 +14,7 @@ from app.models.ingredient import (
     ProductAllergen,
     ProductIngredient,
 )
+from app.models.label import LabelUpload
 from app.models.product import FoodProduct, NutritionFacts
 from app.models.rag import RagChunk, RagDocument
 from app.models.user import User, UserDietaryProfile
@@ -24,6 +25,7 @@ __all__ = [
     "FoodProduct",
     "IngredientAlias",
     "IngredientCategory",
+    "LabelUpload",
     "NovaAssessment",
     "NutritionFacts",
     "ProductAllergen",

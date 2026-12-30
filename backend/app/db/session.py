@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -43,3 +43,23 @@ def init_db() -> None:
         with engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(bind=engine)
+
+    # Ensure new columns added to user_dietary_profiles exist on existing dev databases
+    inspector = inspect(engine)
+    if "user_dietary_profiles" in inspector.get_table_names():
+        existing_cols = {c["name"] for c in inspector.get_columns("user_dietary_profiles")}
+        missing_ddl = {
+            "lactose_avoidance": "BOOLEAN NOT NULL DEFAULT 0",
+            "no_dietary_preference": "BOOLEAN NOT NULL DEFAULT 0",
+            "other_dietary_preference": "VARCHAR(255)",
+            "ingredients_to_avoid": "TEXT",
+            "allergies_intolerances": "TEXT",
+            "other_health_observation": "VARCHAR(255)",
+            "additional_notes": "TEXT",
+        }
+        with engine.begin() as conn:
+            for col_name, col_def in missing_ddl.items():
+                if col_name not in existing_cols:
+                    conn.execute(
+                        text(f"ALTER TABLE user_dietary_profiles ADD COLUMN {col_name} {col_def}")
+                    )

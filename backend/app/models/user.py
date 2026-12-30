@@ -54,9 +54,16 @@ class UserDietaryProfile(Base):
     vegetarian: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     vegan: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     gluten_avoidance: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    lactose_avoidance: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    no_dietary_preference: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    other_dietary_preference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    ingredients_to_avoid: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    allergies_intolerances: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     diabetes: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     high_bp: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     low_bp: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    other_health_observation: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    additional_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )

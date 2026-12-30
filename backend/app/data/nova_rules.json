@@ -1,0 +1,25 @@
+{
+  "dataset_name": "nutritrace_nova_rules",
+  "version": "1.0.0",
+  "source": "FAO / Monteiro et al., Ultra-processed foods, diet quality, and health using the NOVA classification system",
+  "source_version": "FAO 2019",
+  "source_url": "https://www.fao.org/",
+  "groups": {
+    "1": {
+      "name": "Group 1: Unprocessed or minimally processed foods",
+      "description": "Edible parts of plants or animals after separation from nature, or foods altered only by minimal processes (cleaning, drying, freezing, pasteurization) with no added salt, sugar, oils, or additives."
+    },
+    "2": {
+      "name": "Group 2: Processed culinary ingredients",
+      "description": "Substances derived from Group 1 foods or nature by pressing, refining, grinding, or milling (e.g., oils, butter, sugar, salt) used to season and cook Group 1 foods."
+    },
+    "3": {
+      "name": "Group 3: Processed foods",
+      "description": "Products made by adding Group 2 culinary ingredients (salt, sugar, oil) to Group 1 foods, typically with 2-3 ingredients and no industrial cosmetic additives."
+    },
+    "4": {
+      "name": "Group 4: Ultra-processed foods",
+      "description": "Industrial formulations made mostly or entirely from substances extracted from foods, derived from food constituents (e.g., invert sugar, maltodextrin, protein isolates, hydrogenated oils), and/or containing cosmetic additives (flavours, colours, emulsifiers, non-nutritive sweeteners)."
+    }
+  }
+}

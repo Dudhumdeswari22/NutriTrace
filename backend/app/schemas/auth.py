@@ -28,9 +28,16 @@ class DietaryProfileUpdate(BaseModel):
     vegetarian: Optional[bool] = None
     vegan: Optional[bool] = None
     gluten_avoidance: Optional[bool] = None
+    lactose_avoidance: Optional[bool] = None
+    no_dietary_preference: Optional[bool] = None
+    other_dietary_preference: Optional[str] = Field(None, max_length=255)
+    ingredients_to_avoid: Optional[str] = Field(None, max_length=500)
+    allergies_intolerances: Optional[str] = Field(None, max_length=500)
     diabetes: Optional[bool] = None
     high_bp: Optional[bool] = None
     low_bp: Optional[bool] = None
+    other_health_observation: Optional[str] = Field(None, max_length=255)
+    additional_notes: Optional[str] = Field(None, max_length=1000)
 
 
 class DietaryProfileResponse(BaseModel):
@@ -41,9 +48,16 @@ class DietaryProfileResponse(BaseModel):
     vegetarian: bool = False
     vegan: bool = False
     gluten_avoidance: bool = False
+    lactose_avoidance: bool = False
+    no_dietary_preference: bool = False
+    other_dietary_preference: Optional[str] = None
+    ingredients_to_avoid: Optional[str] = None
+    allergies_intolerances: Optional[str] = None
     diabetes: bool = False
     high_bp: bool = False
     low_bp: bool = False
+    other_health_observation: Optional[str] = None
+    additional_notes: Optional[str] = None
     updated_at: Optional[datetime] = None
 
 

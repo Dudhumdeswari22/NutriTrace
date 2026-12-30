@@ -1,0 +1,70 @@
+{
+  "dataset_name": "nutritrace_nutrition_thresholds",
+  "version": "1.1.0",
+  "basis": "per_100g",
+  "applies_to": "solid_foods_per_100g",
+  "last_updated": "2026-11-30",
+  "notes": "Per-100g solid-food screening cutoffs are sourced from Codex Alimentarius (CAC/GL 23-1997) and UK FSA Front-of-Pack Guidance (2016). WHO and ICMR-NIN daily intake guidelines are provided as dietary context and are NOT per-100g regulatory limits.",
+  "rules": [
+    {
+      "nutrient": "sugar_g",
+      "label": "Total Sugars",
+      "unit": "g",
+      "low_max": 5.0,
+      "high_min": 15.0,
+      "rule_type": "reference_screening_threshold",
+      "source": "Codex Alimentarius CAC/GL 23-1997 (Low <=5g/100g) & UK FSA / FSSAI Reference (>15g/100g high-sugar screening)",
+      "daily_guideline": "WHO (2015) & ICMR-NIN (2024): limit free sugars to <10% (<5% ideal) of total daily energy.",
+      "version": "2016.1",
+      "explanation": "Screening reference for solid foods per 100g: <=5.0 g/100g is low total sugars; >15.0 g/100g indicates high sugar density. Daily intake guidelines (WHO/ICMR-NIN) apply to total diet rather than single-product per-100g limits."
+    },
+    {
+      "nutrient": "sodium_mg",
+      "label": "Sodium",
+      "unit": "mg",
+      "low_max": 120.0,
+      "high_min": 600.0,
+      "rule_type": "reference_screening_threshold",
+      "source": "Codex Alimentarius CAC/GL 23-1997 (Low <=120mg/100g) & UK FSA FoP Guidance (2016, >600mg sodium / 1.5g salt per 100g)",
+      "daily_guideline": "WHO (2012) & ICMR-NIN (2024): <2000 mg sodium/day (<5 g salt/day) for adults.",
+      "version": "2016.1",
+      "explanation": "Screening reference for solid foods per 100g: <=120 mg/100g is low sodium; >=600 mg/100g (~1.5 g salt) indicates high sodium density."
+    },
+    {
+      "nutrient": "saturated_fat_g",
+      "label": "Saturated Fat",
+      "unit": "g",
+      "low_max": 1.5,
+      "high_min": 5.0,
+      "rule_type": "reference_screening_threshold",
+      "source": "Codex Alimentarius CAC/GL 23-1997 (Low <=1.5g/100g) & UK FSA FoP Guidance (2016, >5.0g/100g)",
+      "daily_guideline": "WHO (2023): <10% of total daily energy from saturated fatty acids.",
+      "version": "2016.1",
+      "explanation": "Screening reference for solid foods per 100g: <=1.5 g/100g is low saturated fat; >=5.0 g/100g indicates high saturated fat density."
+    },
+    {
+      "nutrient": "total_fat_g",
+      "label": "Total Fat",
+      "unit": "g",
+      "low_max": 3.0,
+      "high_min": 17.5,
+      "rule_type": "reference_screening_threshold",
+      "source": "Codex Alimentarius CAC/GL 23-1997 (Low <=3.0g/100g) & UK FSA FoP Guidance (2016, >17.5g/100g)",
+      "daily_guideline": "WHO & ICMR-NIN (2024): total fat <30% of total daily energy.",
+      "version": "2016.1",
+      "explanation": "Screening reference for solid foods per 100g: <=3.0 g/100g is low fat; >=17.5 g/100g indicates high fat density."
+    },
+    {
+      "nutrient": "dietary_fiber_g",
+      "label": "Dietary Fiber",
+      "unit": "g",
+      "good_min": 3.0,
+      "high_min": 6.0,
+      "rule_type": "nutrition_claim_reference",
+      "source": "Codex Alimentarius CAC/GL 23-1997 & FSSAI (Advertising and Claims) Regulations, 2018",
+      "daily_guideline": "ICMR-NIN (2024): ~25-40 g dietary fiber/day from whole plant foods.",
+      "version": "2018.1",
+      "explanation": "Per-100g claim reference: >=3.0 g/100g qualifies as a source of dietary fiber; >=6.0 g/100g qualifies as high fiber."
+    }
+  ]
+}

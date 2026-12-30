@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, health
+from app.api.routes import analysis, auth, health, history, labels, products
 from app.core.config import get_settings
 from app.db.session import init_db
 
@@ -47,6 +47,10 @@ def create_app() -> FastAPI:
 
     application.include_router(health.router, prefix=settings.api_v1_prefix)
     application.include_router(auth.router, prefix=settings.api_v1_prefix)
+    application.include_router(products.router, prefix=settings.api_v1_prefix)
+    application.include_router(analysis.router, prefix=settings.api_v1_prefix)
+    application.include_router(labels.router, prefix=settings.api_v1_prefix)
+    application.include_router(history.router, prefix=settings.api_v1_prefix)
 
     return application
 
